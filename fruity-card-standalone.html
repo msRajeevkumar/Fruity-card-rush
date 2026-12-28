@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Fruity Card Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.4/dist/confetti.browser.min.js"></script>
+  <style>
+    @keyframes pulseJuice {
+      0%, 100% { transform: scale(1); filter: brightness(1); }
+      50% { transform: scale(1.05); filter: brightness(1.25); }
+    }
+    .card-hint {
+      animation: pulseJuice 0.6s infinite alternate;
+      box-shadow: 0 0 25px #f59e0b !important;
+      border-color: #f59e0b !important;
+    }
+    .perspective-1000 { perspective: 1000px; }
+    .transform-style-3d { transform-style: preserve-3d; }
+    .backface-hidden { backface-visibility: hidden; }
+    .rotate-y-180 { transform: rotateY(180deg); }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-zinc-950 via-slate-900 to-amber-950 text-white min-h-screen flex flex-col font-sans select-none overflow-x-hidden">
+
+  <!-- Header -->
+  <header class="p-4 bg-black/40 backdrop-blur-md border-b border-orange-500/20 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-40">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-rose-500 flex items-center justify-center text-2xl shadow-lg shadow-orange-500/30">
+        🍓
+      </div>
+      <div>
+        <h1 class="font-extrabold text-xl tracking-tight bg-gradient-to-r from-yellow-300 via-orange-400 to-rose-400 bg-clip-text text-transparent">
+          Fruity Card Game
+        </h1>
+        <p class="text-xs text-orange-200/70 font-medium">Juicy Card Rush &amp; Combo Frenzy</p>
+      </div>
+    </div>
+
+    <!-- Quick Stats -->
+    <div class="flex items-center gap-4">
+      <div class="bg-zinc-800/80 px-3 py-1.5 rounded-xl border border-zinc-700/60 flex items-center gap-2">
+        <span class="text-xs text-zinc-400 font-semibold uppercase">Score</span>
+        <span id="scoreDisplay" class="font-black text-amber-400 text-lg">0</span>
+      </div>
+      <div class="bg-zinc-800/80 px-3 py-1.5 rounded-xl border border-zinc-700/60 flex items-center gap-2">
+        <span class="text-xs text-zinc-400 font-semibold uppercase">Combo</span>
+        <span id="comboDisplay" class="font-black text-rose-400 text-lg">0x</span>
+      </div>
+      <div class="bg-zinc-800/80 px-3 py-1.5 rounded-xl border border-zinc-700/60 flex items-center gap-2">
+        <span class="text-xs text-zinc-400 font-semibold uppercase">Time</span>
+        <span id="timerDisplay" class="font-black text-emerald-400 text-lg">60s</span>
+      </div>
+      <button id="soundToggleBtn" onclick="toggleSound()" class="p-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-lg">
+        🔊
+      </button>
+    </div>
+  </header>
+
+  <!-- Lifeline & Action Bar -->
+  <div class="max-w-4xl w-full mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2">
+      <!-- Lifeline 1: Hint / Solution -->
+      <button onclick="useHint()" id="btnHint" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-sm font-bold transition active:scale-95">
+        <span>💡 Hint (Rukne par help)</span>
+        <span id="hintCount" class="bg-amber-500/40 px-1.5 rounded-md text-xs">3</span>
+      </button>
+
+      <!-- Lifeline 2: Blender Reshuffle -->
+      <button onclick="useBlender()" id="btnBlender" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-purple-300 text-sm font-bold transition active:scale-95">
+        <span>🌪️ Blender Shuffle</span>
+        <span id="blenderCount" class="bg-purple-500/40 px-1.5 rounded-md text-xs">2</span>
+      </button>
+
+      <!-- Lifeline 3: Freeze Time -->
+      <button onclick="useFreeze()" id="btnFreeze" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-300 text-sm font-bold transition active:scale-95">
+        <span>❄️ Freeze (+15s)</span>
+        <span id="freezeCount" class="bg-cyan-500/40 px-1.5 rounded-md text-xs">2</span>
+      </button>
+    </div>
+
+    <!-- Restart / Difficulty -->
+    <div class="flex items-center gap-2">
+      <select id="diffSelect" onchange="resetGame()" class="bg-zinc-800 border border-zinc-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-zinc-200 outline-none">
+        <option value="easy">Easy (4x3 - 6 Pairs)</option>
+        <option value="medium" selected>Normal (4x4 - 8 Pairs)</option>
+        <option value="hard">Pro (5x4 - 10 Pairs)</option>
+      </select>
+      <button onclick="resetGame()" class="px-3 py-1.5 bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-600 hover:to-rose-600 text-white rounded-xl text-xs font-bold shadow-md shadow-orange-500/20 transition active:scale-95">
+        🔄 New Game
+      </button>
+    </div>
+  </div>
+
+  <!-- Juice Meter Bar -->
+  <div class="max-w-4xl w-full mx-auto px-4 mb-2">
+    <div class="bg-zinc-900/90 p-2.5 rounded-2xl border border-zinc-800 flex items-center gap-3">
+      <span class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1">
+        🍹 Juice Frenzy:
+      </span>
+      <div class="flex-1 bg-zinc-800 h-3 rounded-full overflow-hidden p-0.5 border border-zinc-700">
+        <div id="juiceFill" class="h-full bg-gradient-to-r from-yellow-400 via-orange-500 to-rose-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+      </div>
+      <span id="juicePercent" class="text-xs font-bold text-zinc-300">0%</span>
+    </div>
+  </div>
+
+  <!-- Main Game Board Container -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-2 flex items-center justify-center">
+    <div id="cardsGrid" class="grid grid-cols-4 gap-3 w-full max-w-xl">
+      <!-- Cards rendered via JS -->
+    </div>
+  </main>
+
+  <!-- Stuck Help Modal / Admission Modal -->
+  <div id="stuckModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-orange-500/40 rounded-3xl p-6 max-w-md w-full shadow-2xl text-center">
+      <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-3xl">
+        🆘
+      </div>
+      <h2 class="text-2xl font-black text-amber-400">Ruk Gaye? Help &amp; Admission!</h2>
+      <p class="text-sm text-zinc-300 mt-2">
+        Agar card match karne me pareshani ho rahi hai to niche diye options ka use karke game continue karein:
+      </p>
+      
+      <div class="grid grid-cols-1 gap-2.5 my-5 text-left">
+        <button onclick="revealPairDirectly()" class="p-3 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 rounded-xl flex items-center gap-3 text-sm font-bold text-amber-300 transition">
+          <span class="text-2xl">✨</span>
+          <div>
+            <div class="font-extrabold">Instant Pair Match (Auto Solve 1 Pair)</div>
+            <div class="text-xs text-zinc-400 font-normal">Turant 1 joda matching cards khoj kar match karein</div>
+          </div>
+        </button>
+
+        <button onclick="addBonusTime()" class="p-3 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-xl flex items-center gap-3 text-sm font-bold text-emerald-300 transition">
+          <span class="text-2xl">⏳</span>
+          <div>
+            <div class="font-extrabold">+30 Seconds Extra Time</div>
+            <div class="text-xs text-zinc-400 font-normal">Timer me 30 second jud jayenge bina score kam kiye</div>
+          </div>
+        </button>
+
+        <button onclick="useBlender(); closeStuckModal()" class="p-3 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 rounded-xl flex items-center gap-3 text-sm font-bold text-purple-300 transition">
+          <span class="text-2xl">🌪️</span>
+          <div>
+            <div class="font-extrabold">Reshuffle Remaining Cards</div>
+            <div class="text-xs text-zinc-400 font-normal">Sabhi bache hue cards ko dobara mix kar do</div>
+          </div>
+        </button>
+      </div>
+
+      <button onclick="closeStuckModal()" class="w-full py-2.5 bg-zinc-800 hover:bg-zinc-700 rounded-xl text-sm font-bold text-zinc-300">
+        Wapas Khel Me Jayein
+      </button>
+    </div>
+  </div>
+
+  <!-- Win / Game Over Modal -->
+  <div id="endModal" class="fixed inset-0 bg-black/85 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-gradient-to-b from-zinc-900 to-zinc-950 border border-orange-500/50 rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl shadow-orange-500/20">
+      <div id="endIcon" class="text-5xl mb-2">🎉</div>
+      <h2 id="endTitle" class="text-2xl font-black text-amber-400">Shandar Jeet!</h2>
+      <p id="endSubtitle" class="text-xs text-zinc-400 mt-1">Aapne sabhi juicy cards match kar liye!</p>
+
+      <div class="flex justify-center gap-2 my-4 text-3xl" id="endStars">
+        ⭐ ⭐ ⭐
+      </div>
+
+      <div class="bg-zinc-800/80 rounded-2xl p-3 border border-zinc-700/60 my-4 text-sm flex justify-between items-center">
+        <span class="text-zinc-400">Final Score:</span>
+        <span id="endScore" class="font-black text-amber-400 text-lg">0</span>
+      </div>
+
+      <button onclick="resetGame(); closeEndModal()" class="w-full py-3 bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-600 hover:to-rose-600 text-white font-extrabold rounded-2xl shadow-lg shadow-orange-500/30 text-base transition active:scale-95">
+        Phir Se Khelo (Play Again)
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // Audio Synth
+    let audioCtx = null;
+    let isMuted = false;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function toggleSound() {
+      isMuted = !isMuted;
+      document.getElementById('soundToggleBtn').textContent = isMuted ? '🔇' : '🔊';
+    }
+
+    function playTone(freq, type = 'sine', duration = 0.1) {
+      if (isMuted) return;
+      initAudio();
+      if (!audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    const FRUITS_LIST = [
+      { id: 'mango', name: 'King Mango', emoji: '🥭', points: 150 },
+      { id: 'watermelon', name: 'Watermelon', emoji: '🍉', points: 120 },
+      { id: 'strawberry', name: 'Strawberry', emoji: '🍓', points: 110 },
+      { id: 'pineapple', name: 'Pineapple', emoji: '🍍', points: 130 },
+      { id: 'banana', name: 'Banana', emoji: '🍌', points: 100 },
+      { id: 'kiwi', name: 'Kiwi', emoji: '🥝', points: 140 },
+      { id: 'grapes', name: 'Grapes', emoji: '🍇', points: 125 },
+      { id: 'orange', name: 'Orange', emoji: '🍊', points: 115 },
+      { id: 'cherry', name: 'Cherry', emoji: '🍒', points: 145 },
+      { id: 'blueberry', name: 'Blueberry', emoji: '🫐', points: 135 }
+    ];
+
+    let cards = [];
+    let flippedCards = [];
+    let matchedCount = 0;
+    let score = 0;
+    let combo = 0;
+    let timeLeft = 60;
+    let timerInterval = null;
+    let juice = 0;
+
+    let hintsLeft = 3;
+    let blendersLeft = 2;
+    let freezesLeft = 2;
+
+    function resetGame() {
+      clearInterval(timerInterval);
+      const diff = document.getElementById('diffSelect').value;
+      let pairsCount = diff === 'easy' ? 6 : diff === 'medium' ? 8 : 10;
+      timeLeft = diff === 'easy' ? 75 : diff === 'medium' ? 60 : 50;
+
+      score = 0;
+      combo = 0;
+      matchedCount = 0;
+      juice = 0;
+      flippedCards = [];
+
+      hintsLeft = 3;
+      blendersLeft = 2;
+      freezesLeft = 2;
+      updateLifelineDisplays();
+
+      document.getElementById('scoreDisplay').textContent = score;
+      document.getElementById('comboDisplay').textContent = '0x';
+      document.getElementById('timerDisplay').textContent = timeLeft + 's';
+      updateJuice(0);
+
+      // Select random fruits
+      const shuffledFruitPool = [...FRUITS_LIST].sort(() => 0.5 - Math.random()).slice(0, pairsCount);
+      let deck = [];
+      shuffledFruitPool.forEach((fruit, idx) => {
+        deck.push({ id: fruit.id + '-1', fruit, isFlipped: false, isMatched: false });
+        deck.push({ id: fruit.id + '-2', fruit, isFlipped: false, isMatched: false });
+      });
+      cards = deck.sort(() => 0.5 - Math.random());
+
+      // Adjust grid columns
+      const grid = document.getElementById('cardsGrid');
+      grid.className = pairsCount <= 6 ? 'grid grid-cols-3 sm:grid-cols-4 gap-3 w-full max-w-xl' : pairsCount <= 8 ? 'grid grid-cols-4 gap-3 w-full max-w-xl' : 'grid grid-cols-4 sm:grid-cols-5 gap-2.5 w-full max-w-2xl';
+
+      renderCards();
+
+      // Start timer
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        document.getElementById('timerDisplay').textContent = timeLeft + 's';
+        if (timeLeft <= 10) {
+          document.getElementById('timerDisplay').classList.add('text-rose-500', 'animate-pulse');
+        } else {
+          document.getElementById('timerDisplay').classList.remove('text-rose-500', 'animate-pulse');
+        }
+
+        if (timeLeft <= 0) {
+          clearInterval(timerInterval);
+          openStuckModal();
+        }
+      }, 1000);
+    }
+
+    function renderCards() {
+      const grid = document.getElementById('cardsGrid');
+      grid.innerHTML = '';
+      cards.forEach((card, idx) => {
+        const btn = document.createElement('div');
+        btn.id = 'card-' + idx;
+        btn.className = 'aspect-[3/4] relative cursor-pointer select-none rounded-2xl perspective-1000 transition-transform active:scale-95';
+        btn.onclick = () => onCardClick(idx);
+
+        const inner = document.createElement('div');
+        inner.className = 'w-full h-full duration-500 transform-style-3d relative ' + (card.isFlipped || card.isMatched ? 'rotate-y-180' : '');
+
+        // Card Back
+        const back = document.createElement('div');
+        back.className = 'absolute inset-0 backface-hidden rounded-2xl bg-gradient-to-br from-amber-500 to-rose-600 p-0.5 shadow-lg border border-orange-300/40 flex flex-col items-center justify-center';
+        back.innerHTML = `<div class="w-full h-full bg-zinc-900/90 rounded-[14px] flex flex-col items-center justify-center p-2"><span class="text-3xl">🍓</span><span class="text-[10px] text-amber-300/80 font-bold mt-1 tracking-widest uppercase">FRUIT</span></div>`;
+
+        // Card Front
+        const front = document.createElement('div');
+        front.className = 'absolute inset-0 backface-hidden rotate-y-180 rounded-2xl bg-gradient-to-br from-zinc-800 to-zinc-900 p-0.5 shadow-xl border-2 ' + (card.isMatched ? 'border-emerald-400 opacity-90' : 'border-amber-400');
+        front.innerHTML = `
+          <div class="w-full h-full rounded-[14px] bg-gradient-to-b from-amber-500/10 to-rose-500/10 flex flex-col items-center justify-between p-2">
+            <span class="text-xs font-bold text-amber-400 self-start">+${card.fruit.points}</span>
+            <span class="text-4xl filter drop-shadow-md my-auto animate-bounce">${card.fruit.emoji}</span>
+            <span class="text-[11px] font-extrabold text-zinc-200 truncate w-full text-center">${card.fruit.name}</span>
+          </div>
+        `;
+
+        inner.appendChild(back);
+        inner.appendChild(front);
+        btn.appendChild(inner);
+        grid.appendChild(btn);
+      });
+    }
+
+    function onCardClick(idx) {
+      const card = cards[idx];
+      if (card.isFlipped || card.isMatched || flippedCards.length >= 2) return;
+
+      playTone(400, 'sine', 0.08);
+      card.isFlipped = true;
+      flippedCards.push(idx);
+      renderCards();
+
+      if (flippedCards.length === 2) {
+        checkMatch();
+      }
+    }
+
+    function checkMatch() {
+      const [idx1, idx2] = flippedCards;
+      const c1 = cards[idx1];
+      const c2 = cards[idx2];
+
+      if (c1.fruit.id === c2.fruit.id) {
+        // Matched!
+        setTimeout(() => {
+          c1.isMatched = true;
+          c2.isMatched = true;
+          flippedCards = [];
+          matchedCount += 2;
+          combo++;
+          score += c1.fruit.points * (1 + combo * 0.5);
+          updateJuice(juice + 25);
+          playTone(600 + combo * 100, 'triangle', 0.25);
+
+          document.getElementById('scoreDisplay').textContent = Math.round(score);
+          document.getElementById('comboDisplay').textContent = combo + 'x';
+
+          renderCards();
+
+          if (matchedCount === cards.length) {
+            handleVictory();
+          }
+        }, 300);
+      } else {
+        // Failed
+        setTimeout(() => {
+          c1.isFlipped = false;
+          c2.isFlipped = false;
+          flippedCards = [];
+          combo = 0;
+          document.getElementById('comboDisplay').textContent = '0x';
+          playTone(200, 'sawtooth', 0.15);
+          renderCards();
+        }, 850);
+      }
+    }
+
+    function updateJuice(val) {
+      juice = Math.min(100, Math.max(0, val));
+      document.getElementById('juiceFill').style.width = juice + '%';
+      document.getElementById('juicePercent').textContent = Math.round(juice) + '%';
+      if (juice >= 100) {
+        score += 500;
+        document.getElementById('scoreDisplay').textContent = Math.round(score);
+        playTone(900, 'sine', 0.4);
+        if (window.confetti) {
+          confetti({ particleCount: 40, spread: 60, origin: { y: 0.3 } });
+        }
+        setTimeout(() => updateJuice(0), 1200);
+      }
+    }
+
+    function useHint() {
+      if (hintsLeft <= 0) {
+        openStuckModal();
+        return;
+      }
+      hintsLeft--;
+      updateLifelineDisplays();
+
+      // Find unmatched pair
+      const unmatched = cards.filter(c => !c.isMatched);
+      if (unmatched.length >= 2) {
+        const targetFruitId = unmatched[0].fruit.id;
+        const matchingIndices = [];
+        cards.forEach((c, i) => {
+          if (c.fruit.id === targetFruitId && !c.isMatched) {
+            matchingIndices.push(i);
+          }
+        });
+
+        matchingIndices.forEach(idx => {
+          const el = document.getElementById('card-' + idx);
+          if (el) el.classList.add('card-hint');
+        });
+
+        playTone(750, 'triangle', 0.2);
+
+        setTimeout(() => {
+          matchingIndices.forEach(idx => {
+            const el = document.getElementById('card-' + idx);
+            if (el) el.classList.remove('card-hint');
+          });
+        }, 2000);
+      }
+    }
+
+    function useBlender() {
+      if (blendersLeft <= 0) return;
+      blendersLeft--;
+      updateLifelineDisplays();
+      playTone(300, 'sawtooth', 0.4);
+
+      // Reshuffle unmatched
+      const unmatchedIndices = [];
+      const unmatchedItems = [];
+      cards.forEach((c, i) => {
+        if (!c.isMatched) {
+          unmatchedIndices.push(i);
+          unmatchedItems.push(c);
+        }
+      });
+      unmatchedItems.sort(() => 0.5 - Math.random());
+      unmatchedIndices.forEach((origIdx, i) => {
+        cards[origIdx] = unmatchedItems[i];
+      });
+      renderCards();
+    }
+
+    function useFreeze() {
+      if (freezesLeft <= 0) return;
+      freezesLeft--;
+      updateLifelineDisplays();
+      timeLeft += 15;
+      document.getElementById('timerDisplay').textContent = timeLeft + 's';
+      playTone(1000, 'sine', 0.3);
+    }
+
+    function updateLifelineDisplays() {
+      document.getElementById('hintCount').textContent = hintsLeft;
+      document.getElementById('blenderCount').textContent = blendersLeft;
+      document.getElementById('freezeCount').textContent = freezesLeft;
+    }
+
+    function openStuckModal() {
+      document.getElementById('stuckModal').classList.remove('hidden');
+    }
+
+    function closeStuckModal() {
+      document.getElementById('stuckModal').classList.add('hidden');
+    }
+
+    function revealPairDirectly() {
+      const unmatched = cards.filter(c => !c.isMatched);
+      if (unmatched.length >= 2) {
+        const targetFruitId = unmatched[0].fruit.id;
+        cards.forEach(c => {
+          if (c.fruit.id === targetFruitId && !c.isMatched) {
+            c.isFlipped = true;
+            c.isMatched = true;
+          }
+        });
+        matchedCount += 2;
+        score += 200;
+        document.getElementById('scoreDisplay').textContent = score;
+        renderCards();
+        closeStuckModal();
+        if (matchedCount === cards.length) handleVictory();
+      }
+    }
+
+    function addBonusTime() {
+      timeLeft += 30;
+      document.getElementById('timerDisplay').textContent = timeLeft + 's';
+      closeStuckModal();
+    }
+
+    function handleVictory() {
+      clearInterval(timerInterval);
+      if (window.confetti) {
+        confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
+      }
+      playTone(800, 'sine', 0.5);
+      document.getElementById('endScore').textContent = score;
+      document.getElementById('endModal').classList.remove('hidden');
+    }
+
+    function closeEndModal() {
+      document.getElementById('endModal').classList.add('hidden');
+    }
+
+    // Start on load
+    window.addEventListener('DOMContentLoaded', () => {
+      resetGame();
+    });
+  </script>
+</body>
+</html>
