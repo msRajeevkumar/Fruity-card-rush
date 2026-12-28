@@ -1,0 +1,12 @@
+{
+  "background_color": "#ffffff",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "Fruity Card Rush",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "Fruity Rush",
+  "start_url": "/",
+  "theme_color": "#ffffff",
+  "description": "Fruity Card Rush is a fun and exciting fruit matching card game. Enjoy playing, match cards, improve your memory and challenge yourself."
+}
